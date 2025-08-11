@@ -1,0 +1,42 @@
+{
+  "connections_per_second": {
+    "min": 30,
+    "description": "Minimum connection establishment rate for Windows"
+  },
+  "memory_usage_mb": {
+    "max": 768,
+    "description": "Maximum memory usage in MB for Windows"
+  },
+  "error_rate": {
+    "max": 5,
+    "description": "Maximum acceptable error rate percentage"
+  },
+  "success_rate": {
+    "min": 90,
+    "description": "Minimum test success rate percentage"
+  },
+  "connection_establishment_time": {
+    "max": 90,
+    "description": "Maximum time to establish all connections (seconds)"
+  },
+  "cpu_usage": {
+    "max": 95,
+    "description": "Maximum CPU usage percentage"
+  },
+  "response_time_ms": {
+    "max": 150,
+    "description": "Maximum response time in milliseconds"
+  },
+  "concurrent_connections": {
+    "min": 800,
+    "description": "Minimum concurrent connections for Windows"
+  },
+  "message_throughput": {
+    "min": 800,
+    "description": "Minimum message throughput per second for Windows"
+  },
+  "connection_stability": {
+    "min": 85,
+    "description": "Minimum connection stability percentage for Windows"
+  }
+}

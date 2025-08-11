@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Navigation Example - Reactive PHP Framework</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .navigation {
+            background: #f5f5f5;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        
+        .navigation a {
+            margin-right: 15px;
+            color: #007cba;
+            text-decoration: none;
+        }
+        
+        .navigation a:hover {
+            text-decoration: underline;
+        }
+        
+        .content {
+            background: white;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            min-height: 300px;
+        }
+        
+        .form-section {
+            background: #f9f9f9;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        
+        .form-section input, .form-section textarea {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+        
+        .form-section button {
+            background: #007cba;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .form-section button:hover {
+            background: #005a87;
+        }
+        
+        .status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 10px;
+            background: #007cba;
+            color: white;
+            border-radius: 3px;
+            display: none;
+        }
+        
+        .rephp-loading-indicator {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #007cba 0%, #00a0d2 100%);
+            z-index: 9999;
+            display: none;
+        }
+        
+        .rephp-navigating {
+            cursor: wait;
+        }
+        
+        @keyframes rephp-loading {
+            0% { transform: translateX(-100%); }
+            50% { transform: translateX(0%); }
+            100% { transform: translateX(100%); }
+        }
+        
+        .rephp-loading-indicator {
+            animation: rephp-loading 1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <h1>Navigation Example</h1>
+    
+    <div class="status" id="status">Navigation Status</div>
+    
+    <div class="navigation">
+        <a href="/">Home</a>
+        <a href="/about">About</a>
+        <a href="/user/123">User Profile</a>
+        <a href="/contact">Contact</a>
+        <a href="https://example.com" target="_blank">External Link</a>
+        <a href="/download" download data-rephp-ignore>Download (Ignored)</a>
+    </div>
+    
+    <div class="content" id="content">
+        <h2>Home Page</h2>
+        <p>Welcome to the navigation example. Click the links above to see client-side navigation in action.</p>
+        
+        <div class="form-section">
+            <h3>Search Form (GET)</h3>
+            <form action="/search" method="GET" data-rephp-navigate>
+                <input type="text" name="q" placeholder="Search query" value="test search">
+                <button type="submit">Search</button>
+            </form>
+        </div>
+        
+        <div class="form-section">
+            <h3>Contact Form (POST)</h3>
+            <form action="/contact" method="POST" data-rephp-navigate data-preserve-state id="contact-form">
+                <input type="text" name="name" placeholder="Your name" value="John Doe">
+                <input type="email" name="email" placeholder="Your email" value="john@example.com">
+                <textarea name="message" placeholder="Your message" rows="4">Hello, this is a test message.</textarea>
+                <button type="submit">Send Message</button>
+            </form>
+        </div>
+        
+        <div class="form-section">
+            <h3>Navigation Controls</h3>
+            <button onclick="navigation.back()">← Back</button>
+            <button onclick="navigation.forward()">Forward →</button>
+            <button onclick="navigation.reload()">Reload</button>
+            <button onclick="navigation.navigate('/user/456')">Navigate to User 456</button>
+        </div>
+        
+        <div class="form-section">
+            <h3>Current Route Info</h3>
+            <pre id="route-info"></pre>
+        </div>
+    </div>
+
+    <!-- Include the WebSocket client -->
+    <script src="../assets/js/rephp-client.js"></script>
+    
+    <!-- Include the navigation module -->
+    <script src="../assets/js/rephp-navigation.js"></script>
+    
+    <script>
+        // Mock WebSocket client for demonstration
+        class MockRephpClient {
+            constructor() {
+                this.callbacks = {};
+                this.connected = true;
+            }
+            
+            send(message) {
+                console.log('Sending message:', message);
+                
+                // Simulate server responses
+                setTimeout(() => {
+                    if (message.type === 'navigation_request') {
+                        const response = {
+                            type: 'navigation_response',
+                            payload: {
+                                success: true,
+                                url: message.payload.url,
+                                title: this.getTitleForUrl(message.payload.url),
+                                html: this.getContentForUrl(message.payload.url),
+                                state: {}
+                            }
+                        };
+                        this.triggerCallback('onMessage', response);
+                    } else if (message.type === 'route_change') {
+                        console.log('Route changed to:', message.payload.url);
+                    } else if (message.type === 'form_submit') {
+                        const response = {
+                            type: 'navigation_response',
+                            payload: {
+                                success: true,
+                                url: message.payload.action,
+                                title: 'Form Submitted',
+                                html: '<h2>Form Submitted</h2><p>Thank you for your submission!</p>',
+                                state: {}
+                            }
+                        };
+                        this.triggerCallback('onMessage', response);
+                    }
+                }, 500); // Simulate network delay
+            }
+            
+            on(event, callback) {
+                if (!this.callbacks[event]) {
+                    this.callbacks[event] = [];
+                }
+                this.callbacks[event].push(callback);
+            }
+            
+            off(event, callback) {
+                if (this.callbacks[event]) {
+                    const index = this.callbacks[event].indexOf(callback);
+                    if (index > -1) {
+                        this.callbacks[event].splice(index, 1);
+                    }
+                }
+            }
+            
+            triggerCallback(event, data) {
+                if (this.callbacks[event]) {
+                    this.callbacks[event].forEach(callback => callback(data));
+                }
+            }
+            
+            getTitleForUrl(url) {
+                const titles = {
+                    '/': 'Home - Navigation Example',
+                    '/about': 'About - Navigation Example',
+                    '/user/123': 'User Profile - Navigation Example',
+                    '/user/456': 'User 456 Profile - Navigation Example',
+                    '/contact': 'Contact - Navigation Example',
+                    '/search': 'Search Results - Navigation Example'
+                };
+                return titles[url] || 'Page - Navigation Example';
+            }
+            
+            getContentForUrl(url) {
+                const content = {
+                    '/': '<h2>Home Page</h2><p>Welcome to the home page. Navigation successful!</p>',
+                    '/about': '<h2>About Page</h2><p>This is the about page. Learn more about our navigation system.</p>',
+                    '/user/123': '<h2>User Profile</h2><p>Viewing profile for User ID: 123</p>',
+                    '/user/456': '<h2>User Profile</h2><p>Viewing profile for User ID: 456</p>',
+                    '/contact': '<h2>Contact Page</h2><p>Get in touch with us through this page.</p>',
+                    '/search': '<h2>Search Results</h2><p>Search results for your query.</p>'
+                };
+                return content[url] || '<h2>Page Not Found</h2><p>The requested page could not be found.</p>';
+            }
+        }
+        
+        // Initialize the mock client and navigation
+        const client = new MockRephpClient();
+        const navigation = new RephpNavigation(client, {
+            debug: true,
+            loadingIndicator: true,
+            preserveScroll: true
+        });
+        
+        // Update route info display
+        function updateRouteInfo() {
+            const routeInfo = document.getElementById('route-info');
+            const currentRoute = navigation.getCurrentRoute();
+            routeInfo.textContent = JSON.stringify(currentRoute, null, 2);
+        }
+        
+        // Listen for navigation events
+        document.addEventListener('rephp:navigated', (event) => {
+            console.log('Navigation completed:', event.detail);
+            document.getElementById('content').innerHTML = event.detail.html || document.getElementById('content').innerHTML;
+            updateRouteInfo();
+            showStatus('Navigation completed to: ' + event.detail.url);
+        });
+        
+        document.addEventListener('rephp:navigation-error', (event) => {
+            console.error('Navigation error:', event.detail);
+            showStatus('Navigation error: ' + event.detail.error, 'error');
+        });
+        
+        document.addEventListener('rephp:navigation-progress', (event) => {
+            if (event.detail.inProgress) {
+                showStatus('Navigating...');
+            } else {
+                hideStatus();
+            }
+        });
+        
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.style.display = 'block';
+            status.style.background = type === 'error' ? '#d32f2f' : '#007cba';
+            
+            if (type !== 'error') {
+                setTimeout(hideStatus, 2000);
+            }
+        }
+        
+        function hideStatus() {
+            document.getElementById('status').style.display = 'none';
+        }
+        
+        // Initial route info update
+        updateRouteInfo();
+        
+        // Make navigation available globally for button clicks
+        window.navigation = navigation;
+        
+        console.log('Navigation example initialized');
+    </script>
+</body>
+</html>

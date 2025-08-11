@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connection Management and Fallback Demo</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .demo-container {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .status-panel {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .status-row:last-child {
+            margin-bottom: 0;
+        }
+        
+        .status-label {
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .status-value {
+            font-family: monospace;
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-warning { background: #ffc107; color: #212529; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-info { background: #17a2b8; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        
+        .log-container {
+            background: #1e1e1e;
+            color: #f8f8f2;
+            border-radius: 4px;
+            padding: 15px;
+            height: 300px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        
+        .log-entry {
+            margin-bottom: 2px;
+        }
+        
+        .log-timestamp {
+            color: #6272a4;
+        }
+        
+        .log-info { color: #8be9fd; }
+        .log-success { color: #50fa7b; }
+        .log-warning { color: #ffb86c; }
+        .log-error { color: #ff5555; }
+        
+        .connection-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .metric-card {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .metric-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .metric-label {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="demo-container">
+        <h1>Connection Management & Fallback Demo</h1>
+        <p>This demo shows how the Reactive PHP Framework handles WebSocket connections and automatically falls back to AJAX when needed.</p>
+        
+        <div class="status-panel">
+            <h3>Connection Status</h3>
+            <div class="status-row">
+                <span class="status-label">Status:</span>
+                <span class="status-value" id="connection-status">Initializing...</span>
+            </div>
+            <div class="status-row">
+                <span class="status-label">Mode:</span>
+                <span class="status-value" id="connection-mode">Unknown</span>
+            </div>
+            <div class="status-row">
+                <span class="status-label">Reconnect Count:</span>
+                <span class="status-value" id="reconnect-count">0</span>
+            </div>
+            <div class="status-row">
+                <span class="status-label">Queued Messages:</span>
+                <span class="status-value" id="queued-messages">0</span>
+            </div>
+        </div>
+        
+        <div class="metrics">
+            <div class="metric-card">
+                <div class="metric-value" id="messages-sent">0</div>
+                <div class="metric-label">Messages Sent</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="messages-received">0</div>
+                <div class="metric-label">Messages Received</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="connection-uptime">0s</div>
+                <div class="metric-label">Uptime</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-value" id="fallback-switches">0</div>
+                <div class="metric-label">Fallback Switches</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-primary" onclick="sendPing()">Send Ping</button>
+            <button class="btn btn-success" onclick="testConnection()">Test Connection</button>
+            <button class="btn btn-warning" onclick="simulateDisconnect()">Simulate Disconnect</button>
+            <button class="btn btn-danger" onclick="forceDisconnect()">Force Disconnect</button>
+            <button class="btn btn-info" onclick="forceReconnect()">Force Reconnect</button>
+            <button class="btn btn-secondary" onclick="clearLog()">Clear Log</button>
+        </div>
+        
+        <h3>Event Log</h3>
+        <div class="log-container" id="log-container">
+            <div class="log-entry log-info">
+                <span class="log-timestamp">[00:00:00]</span> Demo initialized
+            </div>
+        </div>
+    </div>
+
+    <!-- Include the RephpClient -->
+    <script src="../assets/js/rephp-client.js"></script>
+    
+    <script>
+        // Demo state
+        let messagesSent = 0;
+        let messagesReceived = 0;
+        let connectionStartTime = Date.now();
+        let fallbackSwitches = 0;
+        let lastStatus = '';
+        
+        // Initialize client
+        const client = new RephpClient({
+            wsUrl: 'ws://localhost:8080',
+            ajaxUrl: '/rephp/ajax',
+            debug: true,
+            showConnectionStatus: true,
+            reconnectAttempts: 3,
+            reconnectDelay: 1000,
+            maxReconnectDelay: 10000,
+            ajaxPollInterval: 2000
+        });
+        
+        // Logging functions
+        function log(message, type = 'info') {
+            const container = document.getElementById('log-container');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.innerHTML = `<span class="log-timestamp">[${timestamp}]</span> ${message}`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        function updateStatus() {
+            const status = client.getConnectionStatus();
+            
+            document.getElementById('connection-status').textContent = status.status;
+            document.getElementById('connection-mode').textContent = status.usingFallback ? 'AJAX Fallback' : 'WebSocket';
+            document.getElementById('reconnect-count').textContent = status.reconnectCount;
+            document.getElementById('queued-messages').textContent = status.queuedMessages;
+            
+            // Update metrics
+            document.getElementById('messages-sent').textContent = messagesSent;
+            document.getElementById('messages-received').textContent = messagesReceived;
+            
+            const uptime = Math.floor((Date.now() - connectionStartTime) / 1000);
+            document.getElementById('connection-uptime').textContent = uptime + 's';
+            document.getElementById('fallback-switches').textContent = fallbackSwitches;
+        }
+        
+        // Event listeners
+        client.on('onConnect', () => {
+            log('WebSocket connected successfully', 'success');
+            connectionStartTime = Date.now();
+            updateStatus();
+        });
+        
+        client.on('onDisconnect', (event) => {
+            log(`WebSocket disconnected (code: ${event.code}, reason: ${event.reason})`, 'warning');
+            updateStatus();
+        });
+        
+        client.on('onError', (error) => {
+            log(`Connection error: ${error.message || 'Unknown error'}`, 'error');
+            updateStatus();
+        });
+        
+        client.on('onMessage', (message) => {
+            messagesReceived++;
+            log(`Message received: ${message.type}`, 'info');
+            updateStatus();
+        });
+        
+        client.on('onStatusChange', (data) => {
+            log(`Status changed: ${data.oldStatus} → ${data.newStatus}`, 'info');
+            
+            if (data.newStatus === 'fallback' && data.oldStatus !== 'fallback') {
+                fallbackSwitches++;
+                log('Switched to AJAX fallback mode', 'warning');
+            }
+            
+            updateStatus();
+        });
+        
+        // Demo functions
+        function sendPing() {
+            client.ping();
+            messagesSent++;
+            log('Ping sent', 'info');
+            updateStatus();
+        }
+        
+        function testConnection() {
+            log('Testing connection...', 'info');
+            client.testConnection()
+                .then(() => {
+                    log('Connection test: PASSED', 'success');
+                })
+                .catch((error) => {
+                    log(`Connection test: FAILED (${error.message})`, 'error');
+                });
+        }
+        
+        function simulateDisconnect() {
+            log('Simulating network disconnection...', 'warning');
+            // This would typically be done by the server or network conditions
+            if (client.ws) {
+                client.ws.close(1006, 'Simulated network error');
+            }
+        }
+        
+        function forceDisconnect() {
+            log('Forcing disconnection...', 'warning');
+            client.disconnect();
+            updateStatus();
+        }
+        
+        function forceReconnect() {
+            log('Forcing reconnection...', 'info');
+            client.forceReconnect();
+            updateStatus();
+        }
+        
+        function clearLog() {
+            const container = document.getElementById('log-container');
+            container.innerHTML = '<div class="log-entry log-info"><span class="log-timestamp">[' + 
+                                new Date().toLocaleTimeString() + ']</span> Log cleared</div>';
+        }
+        
+        // Update status periodically
+        setInterval(updateStatus, 1000);
+        
+        // Initial status update
+        setTimeout(updateStatus, 100);
+        
+        // Log initial state
+        log('RephpClient initialized with connection management', 'success');
+        log('WebSocket URL: ' + client.options.wsUrl, 'info');
+        log('AJAX Fallback URL: ' + client.options.ajaxUrl, 'info');
+        log('Max reconnection attempts: ' + client.options.reconnectAttempts, 'info');
+    </script>
+</body>
+</html>

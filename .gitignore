@@ -1,0 +1,56 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Environment files
+/.env
+/.env.local
+/.env.*.local
+
+# Lock files (include composer.lock for libraries, exclude for applications)
+/package-lock.json
+
+# Logs
+*.log
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+# Cache
+/.phpunit.cache/
+/storage/cache/*
+!/storage/cache/.gitkeep
+/bootstrap/cache/*
+!/bootstrap/cache/.gitkeep
+
+# IDE files
+/.vscode/
+/.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+/tmp/
+*.tmp
+*.temp
+
+# Build artifacts
+/build/
+/dist/
+
+# Test coverage
+/coverage/
+/clover.xml
+
+# Local development
+/public/hot
+/public/storage
+/storage/*.key
+
+# Kiro IDE (keep for development)
+# .kiro/

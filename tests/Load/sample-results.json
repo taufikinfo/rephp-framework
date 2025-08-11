@@ -1,0 +1,100 @@
+{
+  "format": "json",
+  "timestamp": 1703123456,
+  "test_run_id": "load-test-2024-01-01-12-00",
+  "environment": {
+    "os": "Windows",
+    "php_version": "8.2.0",
+    "memory_limit": "1G",
+    "cpu_cores": 8
+  },
+  "summary": {
+    "total_tests": 6,
+    "failures": 1,
+    "errors": 0,
+    "time": 180.5,
+    "success_rate": 83.33
+  },
+  "metrics": {
+    "connections_established": 750,
+    "target_connections": 800,
+    "time_taken": 45.2,
+    "connection_rate": 16.6,
+    "memory_usage_mb": 512.3,
+    "cpu_usage": 78.5,
+    "error_rate": 6.25,
+    "success_rate": 93.75,
+    "message_throughput": 850,
+    "connection_stability": 87.5,
+    "response_time_ms": 125.3,
+    "concurrent_connections": 750
+  },
+  "tests": [
+    {
+      "name": "testThousandConcurrentConnections",
+      "status": "failed",
+      "time": 60.2,
+      "connections_established": 750,
+      "target_connections": 800,
+      "error": "Could not establish all target connections within time limit"
+    },
+    {
+      "name": "testConnectionPoolScaling",
+      "status": "passed",
+      "time": 25.1,
+      "pools_created": 3,
+      "utilization": 0.82
+    },
+    {
+      "name": "testResourceMonitoringUnderLoad",
+      "status": "passed",
+      "time": 30.5,
+      "cpu_alerts": 2,
+      "memory_alerts": 0
+    },
+    {
+      "name": "testLoadBalancerPerformance",
+      "status": "passed",
+      "time": 20.3,
+      "requests_handled": 1000,
+      "error_rate": 0.02
+    },
+    {
+      "name": "testMessageThroughputUnderLoad",
+      "status": "passed",
+      "time": 35.8,
+      "messages_sent": 5000,
+      "messages_received": 4875,
+      "throughput": 850
+    },
+    {
+      "name": "testConnectionStabilityOverTime",
+      "status": "passed",
+      "time": 60.0,
+      "initial_connections": 300,
+      "final_connections": 262,
+      "stability_rate": 87.3
+    }
+  ],
+  "resource_usage": {
+    "peak_memory_mb": 612.8,
+    "average_cpu_percent": 68.2,
+    "peak_cpu_percent": 89.1,
+    "disk_io_mb": 45.2,
+    "network_io_mb": 128.7
+  },
+  "scaling_events": [
+    {
+      "timestamp": 1703123500,
+      "event": "pool_created",
+      "pool_id": 1,
+      "reason": "connection_threshold_exceeded"
+    },
+    {
+      "timestamp": 1703123520,
+      "event": "pool_created",
+      "pool_id": 2,
+      "reason": "cpu_threshold_exceeded"
+    }
+  ]
+}

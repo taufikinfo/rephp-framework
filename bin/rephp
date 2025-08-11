@@ -1,0 +1,44 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Rephp\Core\Console\DevServerCommand;
+use Rephp\Core\Console\NewProjectCommand;
+use Rephp\Core\Console\GenerateComponentCommand;
+use Rephp\Core\Console\BuildCommand;
+use Rephp\Core\Console\LoadTestCommand;
+use Symfony\Component\Console\Application;
+
+// Autoload dependencies
+$autoloadPaths = [
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../autoload.php'
+];
+
+$autoloaded = false;
+foreach ($autoloadPaths as $autoloadPath) {
+    if (file_exists($autoloadPath)) {
+        require_once $autoloadPath;
+        $autoloaded = true;
+        break;
+    }
+}
+
+if (!$autoloaded) {
+    fwrite(STDERR, "Error: Could not find autoload.php. Please run 'composer install'.\n");
+    exit(1);
+}
+
+// Create console application
+$application = new Application('RePHP Framework', '1.0.0');
+
+// Add commands
+$application->add(new DevServerCommand());
+$application->add(new NewProjectCommand());
+$application->add(new GenerateComponentCommand());
+$application->add(new BuildCommand());
+$application->add(new LoadTestCommand());
+
+// Run the application
+$application->run();

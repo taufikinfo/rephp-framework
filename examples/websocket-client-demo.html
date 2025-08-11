@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reactive PHP Framework - WebSocket Client Demo</title>
+    
+    <!-- Framework configuration -->
+    <meta name="rephp-session-id" content="demo_session_123">
+    <meta name="rephp-client-id" content="demo_client_456">
+    <meta name="rephp-auto-init" content="true">
+    
+    <!-- Framework styles -->
+    <link rel="stylesheet" href="../assets/css/rephp-client.css">
+    
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .demo-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .demo-section {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .demo-section:last-child {
+            border-bottom: none;
+        }
+        
+        .demo-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+            transition: background-color 0.2s;
+        }
+        
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background-color: #1e7e34;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        .status-bar {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .event-log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        
+        .event-log .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+        
+        .event-log .log-entry.info {
+            color: #007bff;
+        }
+        
+        .event-log .log-entry.success {
+            color: #28a745;
+        }
+        
+        .event-log .log-entry.error {
+            color: #dc3545;
+        }
+        
+        .event-log .log-entry.warning {
+            color: #ffc107;
+        }
+        
+        .component-demo {
+            border: 2px dashed #dee2e6;
+            padding: 20px;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Connection status and messages -->
+    <div data-rephp-messages></div>
+    
+    <div class="demo-container">
+        <h1>Reactive PHP Framework - WebSocket Client Demo</h1>
+        
+        <div class="status-bar">
+            <strong>Connection Status:</strong> 
+            <span data-rephp-status="disconnected">Disconnected</span>
+            <span style="margin-left: 20px;">
+                <strong>Session:</strong> <span id="session-id">Loading...</span>
+            </span>
+            <span style="margin-left: 20px;">
+                <strong>Client:</strong> <span id="client-id">Loading...</span>
+            </span>
+        </div>
+    </div>
+    
+    <!-- Click Event Demo -->
+    <div class="demo-container">
+        <div class="demo-section">
+            <h3>Click Event Handling</h3>
+            <p>These buttons demonstrate click event handling with different data collection:</p>
+            
+            <button class="btn btn-primary" 
+                    rephp-click="handleSimpleClick" 
+                    data-component-id="demo-component"
+                    id="simple-click-btn">
+                Simple Click
+            </button>
+            
+            <button class="btn btn-secondary" 
+                    data-rephp-click="handleClickWithData" 
+                    data-component-id="demo-component"
+                    data-custom-value="button-data"
+                    id="data-click-btn">
+                Click with Data
+            </button>
+            
+            <button class="btn btn-success" 
+                    rephp-click="handleSpecialClick" 
+                    data-component-id="demo-component"
+                    id="special-click-btn">
+                Special Click (Try Ctrl+Click)
+            </button>
+        </div>
+    </div>
+    
+    <!-- Input Event Demo -->
+    <div class="demo-container">
+        <div class="demo-section">
+            <h3>Input Event Handling</h3>
+            <p>These inputs demonstrate real-time input event handling:</p>
+            
+            <div class="form-group">
+                <label for="text-input">Text Input:</label>
+                <input type="text" 
+                       id="text-input"
+                       name="username"
+                       placeholder="Type something..."
+                       rephp-input="handleTextInput"
+                       data-component-id="form-component">
+            </div>
+            
+            <div class="form-group">
+                <label for="email-input">Email Input:</label>
+                <input type="email" 
+                       id="email-input"
+                       name="email"
+                       placeholder="Enter email..."
+                       data-rephp-input="handleEmailInput"
+                       data-component-id="form-component">
+            </div>
+            
+            <div class="form-group">
+                <label for="textarea-input">Textarea:</label>
+                <textarea id="textarea-input"
+                          name="message"
+                          placeholder="Enter message..."
+                          rows="3"
+                          rephp-input="handleTextareaInput"
+                          data-component-id="form-component"></textarea>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Change Event Demo -->
+    <div class="demo-container">
+        <div class="demo-section">
+            <h3>Change Event Handling</h3>
+            <p>These form elements demonstrate change event handling:</p>
+            
+            <div class="form-group">
+                <label for="select-input">Select Dropdown:</label>
+                <select id="select-input"
+                        name="category"
+                        rephp-change="handleSelectChange"
+                        data-component-id="form-component">
+                    <option value="">Choose option...</option>
+                    <option value="option1">Option 1</option>
+                    <option value="option2">Option 2</option>
+                    <option value="option3">Option 3</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label>Checkboxes:</label>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" 
+                               id="check1" 
+                               name="features" 
+                               value="feature1"
+                               data-rephp-change="handleCheckboxChange"
+                               data-component-id="form-component">
+                        <label for="check1">Feature 1</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" 
+                               id="check2" 
+                               name="features" 
+                               value="feature2"
+                               rephp-change="handleCheckboxChange"
+                               data-component-id="form-component">
+                        <label for="check2">Feature 2</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" 
+                               id="check3" 
+                               name="features" 
+                               value="feature3"
+                               rephp-change="handleCheckboxChange"
+                               data-component-id="form-component">
+                        <label for="check3">Feature 3</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Radio Buttons:</label>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="radio" 
+                               id="radio1" 
+                               name="priority" 
+                               value="low"
+                               rephp-change="handleRadioChange"
+                               data-component-id="form-component">
+                        <label for="radio1">Low Priority</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="radio" 
+                               id="radio2" 
+                               name="priority" 
+                               value="medium"
+                               rephp-change="handleRadioChange"
+                               data-component-id="form-component">
+                        <label for="radio2">Medium Priority</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="radio" 
+                               id="radio3" 
+                               name="priority" 
+                               value="high"
+                               rephp-change="handleRadioChange"
+                               data-component-id="form-component">
+                        <label for="radio3">High Priority</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Form Submit Demo -->
+    <div class="demo-container">
+        <div class="demo-section">
+            <h3>Form Submit Handling</h3>
+            <p>This form demonstrates form submission handling:</p>
+            
+            <form rephp-submit="handleFormSubmit" 
+                  data-component-id="form-component"
+                  id="demo-form">
+                <div class="form-group">
+                    <label for="form-name">Name:</label>
+                    <input type="text" id="form-name" name="name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-email">Email:</label>
+                    <input type="email" id="form-email" name="email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-message">Message:</label>
+                    <textarea id="form-message" name="message" rows="3"></textarea>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">Submit Form</button>
+                <button type="button" class="btn btn-secondary" 
+                        rephp-click="handleFormReset"
+                        data-component-id="form-component">Reset Form</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Manual Controls -->
+    <div class="demo-container">
+        <div class="demo-section">
+            <h3>Manual Controls</h3>
+            <p>Use these controls to test the WebSocket connection manually:</p>
+            
+            <button class="btn btn-primary" onclick="manualConnect()">Connect</button>
+            <button class="btn btn-secondary" onclick="manualDisconnect()">Disconnect</button>
+            <button class="btn btn-success" onclick="manualPing()">Send Ping</button>
+            <button class="btn btn-danger" onclick="clearEventLog()">Clear Log</button>
+        </div>
+    </div>
+    
+    <!-- Event Log -->
+    <div class="demo-container">
+        <div class="demo-section">
+            <h3>Event Log</h3>
+            <p>This log shows all WebSocket events and DOM interactions:</p>
+            <div id="event-log" class="event-log">
+                <div class="log-entry info">Event log initialized...</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Load framework scripts -->
+    <script src="../assets/js/rephp-client.js"></script>
+    <script src="../assets/js/rephp-init.js"></script>
+    
+    <!-- Demo-specific JavaScript -->
+    <script>
+        // Initialize demo
+        document.addEventListener('DOMContentLoaded', function() {
+            // Update session and client IDs in the UI
+            const status = rephp.getStatus();
+            if (status) {
+                document.getElementById('session-id').textContent = status.sessionId;
+                document.getElementById('client-id').textContent = status.clientId;
+            }
+            
+            // Setup event logging
+            setupEventLogging();
+            
+            logEvent('Demo initialized', 'info');
+        });
+        
+        // Setup event logging
+        function setupEventLogging() {
+            const client = rephp.getClient();
+            if (!client) return;
+            
+            // Log connection events
+            client.on('onConnect', () => {
+                logEvent('WebSocket connected', 'success');
+            });
+            
+            client.on('onDisconnect', () => {
+                logEvent('WebSocket disconnected', 'warning');
+            });
+            
+            client.on('onError', (error) => {
+                logEvent('WebSocket error: ' + error, 'error');
+            });
+            
+            client.on('onMessage', (message) => {
+                logEvent('Message received: ' + JSON.stringify(message), 'info');
+            });
+            
+            // Log DOM events
+            document.addEventListener('rephp:dom-event', (event) => {
+                const { message } = event.detail;
+                logEvent(`DOM Event: ${message.payload.event_type} on ${message.payload.handler}`, 'info');
+            });
+            
+            // Log state updates
+            document.addEventListener('rephp:state-update', (event) => {
+                logEvent('State update: ' + JSON.stringify(event.detail), 'success');
+            });
+            
+            // Log server errors
+            document.addEventListener('rephp:server-error', (event) => {
+                logEvent('Server error: ' + JSON.stringify(event.detail), 'error');
+            });
+        }
+        
+        // Log event to the event log
+        function logEvent(message, type = 'info') {
+            const eventLog = document.getElementById('event-log');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            
+            eventLog.appendChild(logEntry);
+            eventLog.scrollTop = eventLog.scrollHeight;
+            
+            // Limit log entries to prevent memory issues
+            const entries = eventLog.querySelectorAll('.log-entry');
+            if (entries.length > 100) {
+                entries[0].remove();
+            }
+        }
+        
+        // Manual control functions
+        function manualConnect() {
+            const client = rephp.getClient();
+            if (client) {
+                client.connect();
+                logEvent('Manual connect requested', 'info');
+            }
+        }
+        
+        function manualDisconnect() {
+            const client = rephp.getClient();
+            if (client) {
+                client.disconnect();
+                logEvent('Manual disconnect requested', 'info');
+            }
+        }
+        
+        function manualPing() {
+            rephp.ping();
+            logEvent('Manual ping sent', 'info');
+        }
+        
+        function clearEventLog() {
+            const eventLog = document.getElementById('event-log');
+            eventLog.innerHTML = '<div class="log-entry info">Event log cleared...</div>';
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(event) {
+            if (event.ctrlKey) {
+                switch(event.key) {
+                    case 'p':
+                        event.preventDefault();
+                        manualPing();
+                        break;
+                    case 'c':
+                        event.preventDefault();
+                        manualConnect();
+                        break;
+                    case 'd':
+                        event.preventDefault();
+                        manualDisconnect();
+                        break;
+                }
+            }
+        });
+        
+        // Show keyboard shortcuts info
+        logEvent('Keyboard shortcuts: Ctrl+P (ping), Ctrl+C (connect), Ctrl+D (disconnect)', 'info');
+    </script>
+</body>
+</html>

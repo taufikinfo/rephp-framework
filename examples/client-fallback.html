@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket with AJAX Fallback Example</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .status.connected { background-color: #d4edda; color: #155724; }
+        .status.disconnected { background-color: #f8d7da; color: #721c24; }
+        .status.fallback { background-color: #fff3cd; color: #856404; }
+        .messages { height: 300px; overflow-y: auto; border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+        .controls { margin: 10px 0; }
+        button { margin: 5px; padding: 10px 15px; }
+        input[type="text"] { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WebSocket with AJAX Fallback Example</h1>
+        
+        <div id="status" class="status disconnected">
+            Status: Disconnected
+        </div>
+        
+        <div class="controls">
+            <button onclick="connectWebSocket()">Connect WebSocket</button>
+            <button onclick="connectAjax()">Connect AJAX</button>
+            <button onclick="disconnect()">Disconnect</button>
+            <button onclick="clearMessages()">Clear Messages</button>
+        </div>
+        
+        <div class="controls">
+            <input type="text" id="messageInput" placeholder="Enter message..." />
+            <button onclick="sendMessage()">Send Message</button>
+            <button onclick="sendPing()">Send Ping</button>
+        </div>
+        
+        <div id="messages" class="messages">
+            <div><em>Messages will appear here...</em></div>
+        </div>
+    </div>
+
+    <script>
+        class ConnectionManager {
+            constructor() {
+                this.ws = null;
+                this.ajaxConnected = false;
+                this.sessionId = 'demo_session_' + Math.random().toString(36).substr(2, 9);
+                this.clientId = 'client_' + Math.random().toString(36).substr(2, 9);
+                this.pollingInterval = null;
+                this.connectionType = 'none';
+                this.maxRetries = 3;
+                this.retryCount = 0;
+            }
+
+            updateStatus(message, type = 'disconnected') {
+                const statusEl = document.getElementById('status');
+                statusEl.textContent = `Status: ${message}`;
+                statusEl.className = `status ${type}`;
+            }
+
+            addMessage(message, type = 'info') {
+                const messagesEl = document.getElementById('messages');
+                const messageEl = document.createElement('div');
+                messageEl.innerHTML = `<strong>[${new Date().toLocaleTimeString()}]</strong> ${message}`;
+                if (type === 'error') messageEl.style.color = 'red';
+                if (type === 'success') messageEl.style.color = 'green';
+                if (type === 'warning') messageEl.style.color = 'orange';
+                messagesEl.appendChild(messageEl);
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+
+            connectWebSocket() {
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.addMessage('WebSocket already connected', 'warning');
+                    return;
+                }
+
+                this.updateStatus('Connecting via WebSocket...', 'disconnected');
+                this.addMessage('Attempting WebSocket connection...');
+
+                try {
+                    this.ws = new WebSocket(`ws://localhost:8080?session_id=${this.sessionId}&client_id=${this.clientId}`);
+                    
+                    this.ws.onopen = () => {
+                        this.connectionType = 'websocket';
+                        this.retryCount = 0;
+                        this.updateStatus('Connected via WebSocket', 'connected');
+                        this.addMessage('WebSocket connection established', 'success');
+                    };
+
+                    this.ws.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        this.addMessage(`WebSocket received: ${JSON.stringify(data)}`, 'info');
+                        
+                        // Handle fallback suggestion
+                        if (data.type === 'fallback_suggestion') {
+                            this.addMessage('Server suggests falling back to AJAX', 'warning');
+                            this.handleFallbackSuggestion();
+                        }
+                    };
+
+                    this.ws.onclose = () => {
+                        this.connectionType = 'none';
+                        this.updateStatus('WebSocket disconnected', 'disconnected');
+                        this.addMessage('WebSocket connection closed', 'warning');
+                        
+                        this.retryCount++;
+                        if (this.retryCount >= this.maxRetries) {
+                            this.addMessage(`Max retries (${this.maxRetries}) reached. Suggesting AJAX fallback.`, 'warning');
+                            this.handleFallbackSuggestion();
+                        }
+                    };
+
+                    this.ws.onerror = (error) => {
+                        this.addMessage(`WebSocket error: ${error}`, 'error');
+                        this.retryCount++;
+                    };
+
+                } catch (error) {
+                    this.addMessage(`Failed to create WebSocket: ${error}`, 'error');
+                    this.handleFallbackSuggestion();
+                }
+            }
+
+            async connectAjax() {
+                if (this.ajaxConnected) {
+                    this.addMessage('AJAX already connected', 'warning');
+                    return;
+                }
+
+                this.updateStatus('Connecting via AJAX...', 'disconnected');
+                this.addMessage('Attempting AJAX connection...');
+
+                try {
+                    const response = await fetch(`http://localhost:8081/ajax/connect?session_id=${this.sessionId}&client_id=${this.clientId}`, {
+                        method: 'GET',
+                        headers: {
+                            'X-Session-ID': this.sessionId,
+                            'X-Client-ID': this.clientId
+                        }
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        this.ajaxConnected = true;
+                        this.connectionType = 'ajax';
+                        this.updateStatus('Connected via AJAX (Fallback)', 'fallback');
+                        this.addMessage(`AJAX connection established: ${JSON.stringify(data)}`, 'success');
+                        
+                        // Start polling
+                        this.startPolling();
+                    } else {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                } catch (error) {
+                    this.addMessage(`AJAX connection failed: ${error}`, 'error');
+                }
+            }
+
+            startPolling() {
+                if (this.pollingInterval) {
+                    clearInterval(this.pollingInterval);
+                }
+
+                this.pollingInterval = setInterval(async () => {
+                    try {
+                        const response = await fetch(`http://localhost:8081/ajax/poll?session_id=${this.sessionId}&client_id=${this.clientId}&long_polling=true`);
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (data.messages && data.messages.length > 0) {
+                                data.messages.forEach(message => {
+                                    this.addMessage(`AJAX received: ${message}`, 'info');
+                                });
+                            }
+                        }
+                    } catch (error) {
+                        this.addMessage(`Polling error: ${error}`, 'error');
+                    }
+                }, 2000); // Poll every 2 seconds
+            }
+
+            async sendMessage() {
+                const input = document.getElementById('messageInput');
+                const message = input.value.trim();
+                if (!message) return;
+
+                const payload = {
+                    type: 'echo',
+                    payload: { message: message }
+                };
+
+                if (this.connectionType === 'websocket' && this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify(payload));
+                    this.addMessage(`Sent via WebSocket: ${message}`, 'success');
+                } else if (this.connectionType === 'ajax' && this.ajaxConnected) {
+                    try {
+                        const response = await fetch(`http://localhost:8081/ajax/send?session_id=${this.sessionId}&client_id=${this.clientId}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (response.ok) {
+                            this.addMessage(`Sent via AJAX: ${message}`, 'success');
+                        } else {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                    } catch (error) {
+                        this.addMessage(`Failed to send via AJAX: ${error}`, 'error');
+                    }
+                } else {
+                    this.addMessage('No active connection to send message', 'error');
+                }
+
+                input.value = '';
+            }
+
+            async sendPing() {
+                const payload = {
+                    type: 'ping',
+                    payload: { timestamp: Date.now() }
+                };
+
+                if (this.connectionType === 'websocket' && this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify(payload));
+                    this.addMessage('Ping sent via WebSocket', 'success');
+                } else if (this.connectionType === 'ajax' && this.ajaxConnected) {
+                    try {
+                        const response = await fetch(`http://localhost:8081/ajax/send?session_id=${this.sessionId}&client_id=${this.clientId}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (response.ok) {
+                            this.addMessage('Ping sent via AJAX', 'success');
+                        }
+                    } catch (error) {
+                        this.addMessage(`Failed to send ping: ${error}`, 'error');
+                    }
+                }
+            }
+
+            handleFallbackSuggestion() {
+                this.addMessage('Attempting automatic fallback to AJAX...', 'warning');
+                setTimeout(() => {
+                    this.connectAjax();
+                }, 1000);
+            }
+
+            disconnect() {
+                if (this.ws) {
+                    this.ws.close();
+                    this.ws = null;
+                }
+
+                if (this.ajaxConnected) {
+                    fetch(`http://localhost:8081/ajax/disconnect?session_id=${this.sessionId}&client_id=${this.clientId}`)
+                        .then(() => {
+                            this.addMessage('AJAX disconnected', 'info');
+                        })
+                        .catch(error => {
+                            this.addMessage(`AJAX disconnect error: ${error}`, 'error');
+                        });
+                    this.ajaxConnected = false;
+                }
+
+                if (this.pollingInterval) {
+                    clearInterval(this.pollingInterval);
+                    this.pollingInterval = null;
+                }
+
+                this.connectionType = 'none';
+                this.updateStatus('Disconnected', 'disconnected');
+                this.addMessage('All connections closed', 'info');
+            }
+
+            clearMessages() {
+                document.getElementById('messages').innerHTML = '<div><em>Messages cleared...</em></div>';
+            }
+        }
+
+        // Global connection manager instance
+        const connectionManager = new ConnectionManager();
+
+        // Global functions for buttons
+        function connectWebSocket() { connectionManager.connectWebSocket(); }
+        function connectAjax() { connectionManager.connectAjax(); }
+        function disconnect() { connectionManager.disconnect(); }
+        function sendMessage() { connectionManager.sendMessage(); }
+        function sendPing() { connectionManager.sendPing(); }
+        function clearMessages() { connectionManager.clearMessages(); }
+
+        // Allow Enter key to send messages
+        document.getElementById('messageInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Initialize
+        connectionManager.addMessage('Connection manager initialized');
+        connectionManager.addMessage(`Session ID: ${connectionManager.sessionId}`);
+        connectionManager.addMessage(`Client ID: ${connectionManager.clientId}`);
+    </script>
+</body>
+</html>
